@@ -14,5 +14,8 @@
   "logseq": {
     "id": "_edodonfur",
     "icon": "logseq.png"
+  },
+  "dependencies": {
+    "node-schedule": "^2.1.1"
   }
 }
