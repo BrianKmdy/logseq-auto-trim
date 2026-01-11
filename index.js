@@ -45,9 +45,9 @@ async function runDailyTask(func) {
 
     try {
       await func();
-      console.log('AutoTrim: Midnight task executed');
+      console.log('AutoTrim: Daily task executed');
     } catch (err) {
-      console.error('AutoTrim: Error during midnight task', err);
+      console.error('AutoTrim: Error during daily task', err);
     }
   }
 }
