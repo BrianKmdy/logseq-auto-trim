@@ -7,16 +7,41 @@ async function getAllJournalPages() {
     return pages.filter(page => page["journal?"] === true)
 }
 
+// async function recursivelyTrimBlocks(blocks) {
+//   var trailingBlocks = true;
+//   for (const block of blocks.reverse()) {
+//       if (block.children?.length) {
+//           await recursivelyTrimBlocks(block.children);
+//       }
+//       if (trailingBlocks && !block.content?.trim() && !block.children?.length) {
+//           console.log(`AutoTrim: Deleting empty block: ${block.uuid}`);
+//           await logseq.Editor.removeBlock(block.uuid);
+//       } else {
+//           trailingBlocks = false;
+//       }
+//   }
+// }
+
+async function recursivelyTrimBlocks(blocks) {
+  for (var block of blocks) {
+      if (block.children?.length) {
+          await recursivelyTrimBlocks(block.children);
+          block = await logseq.Editor.getBlock(block.uuid);
+      }
+
+      if (!block.content?.trim() && !block.children?.length) {
+          console.log(`AutoTrim: Deleting empty block: ${block.uuid}`);
+          await logseq.Editor.removeBlock(block.uuid);
+      }
+  }
+}
+
 async function trimJournals() {
     console.log(`AutoTrim: Trimming empty journal entries`);
     const journalPages = await getAllJournalPages();
     await Promise.all(journalPages.map(async (page) => {
       try {
-          for (const block of (await logseq.Editor.getPageBlocksTree(page.name)).filter(block => !block.content?.trim())) {
-            console.log(`AutoTrim: Deleting empty block in page ${page.name}: ${block.uuid}`);
-            await logseq.Editor.removeBlock(block.uuid);
-          }
-
+        recursivelyTrimBlocks(await logseq.Editor.getPageBlocksTree(page.name));
         if ((await logseq.Editor.getPageBlocksTree(page.name)).length === 0) {
           console.log(`AutoTrim: Deleting empty journal page: ${page.name}`);
           await logseq.Editor.deletePage(page.name);
