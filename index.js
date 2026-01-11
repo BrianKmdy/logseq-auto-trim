@@ -27,14 +27,21 @@ async function trimJournals() {
     }));
 }
 
+let stopScheduler = false;
+
 async function runDailyTask(func) {
-  while (true) {
+  while (!stopScheduler) {
     const now = new Date();
     const tomorrow = new Date(now);
-    tomorrow.setHours(24, 0, 0, 0); // Next midnight
+    tomorrow.setHours(25, 0, 0, 0);
     const delta = tomorrow.getTime() - now.getTime();
-    console.log(`AutoTrim: Sleeping for ${delta / 1000} seconds until midnight`);
+    console.log(`AutoTrim: Sleeping until ${tomorrow.toLocaleString()} (${delta / 1000}s) for next task`);
     await sleep(delta);
+
+    if (stopScheduler) {
+      console.debug('AutoTrim: Scheduler stopped');
+      break;
+    }
 
     try {
       await func();
@@ -50,3 +57,8 @@ logseq.ready(async () => {
   await trimJournals();
   await runDailyTask(trimJournals);
 }).catch(console.error)
+
+logseq.beforeunload(async () => {
+  console.log('AutoTrim: Plugin unloading, stopping scheduler');
+  stopScheduler = true;
+});
