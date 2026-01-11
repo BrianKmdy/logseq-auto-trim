@@ -7,33 +7,18 @@ async function getAllJournalPages() {
     return pages.filter(page => page["journal?"] === true)
 }
 
-// async function recursivelyTrimBlocks(blocks) {
-//   var trailingBlocks = true;
-//   for (const block of blocks.reverse()) {
-//       if (block.children?.length) {
-//           await recursivelyTrimBlocks(block.children);
-//       }
-//       if (trailingBlocks && !block.content?.trim() && !block.children?.length) {
-//           console.log(`AutoTrim: Deleting empty block: ${block.uuid}`);
-//           await logseq.Editor.removeBlock(block.uuid);
-//       } else {
-//           trailingBlocks = false;
-//       }
-//   }
-// }
-
 async function recursivelyTrimBlocks(blocks) {
-  for (var block of blocks) {
-      if (block.children?.length) {
-          await recursivelyTrimBlocks(block.children);
-          block = await logseq.Editor.getBlock(block.uuid);
-      }
-
-      if (!block.content?.trim() && !block.children?.length) {
-          console.log(`AutoTrim: Deleting empty block: ${block.uuid}`);
-          await logseq.Editor.removeBlock(block.uuid);
-      }
+  let allBlocksTrimmed = true;
+  for (const block of blocks) {
+    const childrenTrimmed = !block.children?.length || await recursivelyTrimBlocks(block.children);
+    if (childrenTrimmed && !block.content?.trim()) {
+        console.log(`AutoTrim: Deleting empty block: ${block.uuid}`);
+        await logseq.Editor.removeBlock(block.uuid);
+    } else {
+        allBlocksTrimmed = false;
+    }
   }
+  return allBlocksTrimmed;
 }
 
 async function trimJournals() {
@@ -41,8 +26,8 @@ async function trimJournals() {
     const journalPages = await getAllJournalPages();
     await Promise.all(journalPages.map(async (page) => {
       try {
-        recursivelyTrimBlocks(await logseq.Editor.getPageBlocksTree(page.name));
-        if ((await logseq.Editor.getPageBlocksTree(page.name)).length === 0) {
+        const allBlocksTrimmed = await recursivelyTrimBlocks(await logseq.Editor.getPageBlocksTree(page.name));
+        if (allBlocksTrimmed) {
           console.log(`AutoTrim: Deleting empty journal page: ${page.name}`);
           await logseq.Editor.deletePage(page.name);
         }
@@ -52,10 +37,10 @@ async function trimJournals() {
     }));
 }
 
-let stopScheduler = false;
+let gStopScheduler = false;
 
 async function runDailyTask(func) {
-  while (!stopScheduler) {
+  while (!gStopScheduler) {
     const now = new Date();
     const tomorrow = new Date(now);
     tomorrow.setHours(25, 0, 0, 0);
@@ -63,7 +48,7 @@ async function runDailyTask(func) {
     console.log(`AutoTrim: Sleeping until ${tomorrow.toLocaleString()} (${delta / 1000}s) for next task`);
     await sleep(delta);
 
-    if (stopScheduler) {
+    if (gStopScheduler) {
       console.debug('AutoTrim: Scheduler stopped');
       break;
     }
@@ -85,5 +70,5 @@ logseq.ready(async () => {
 
 logseq.beforeunload(async () => {
   console.log('AutoTrim: Plugin unloading, stopping scheduler');
-  stopScheduler = true;
+  gStopScheduler = true;
 });
